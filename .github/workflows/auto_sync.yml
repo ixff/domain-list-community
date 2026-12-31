@@ -6,7 +6,7 @@ on:
     - cron: "0 2 * * *"
 
 jobs:
-  rebase:
+  merge:
     runs-on: ubuntu-latest
 
     steps:
@@ -41,36 +41,17 @@ jobs:
         # fi
         if [ "$behind_count" -eq 0 ]; then
           echo "The fork is not behind the upstream."
-          echo "DoRebase=false" >> $GITHUB_ENV
+          echo "DoMerge=false" >> $GITHUB_ENV
         else
-          echo "DoRebase=true" >> $GITHUB_ENV
+          echo "DoMerge=true" >> $GITHUB_ENV
         fi
 
-    - name: Rebase onto upstream/master
-      if: ${{ env.DoRebase == 'true' }}
-      run: |
-        # git rebase upstream/master -X theirs
-        git rebase upstream/master || {
-          echo "Checking for conflicts..."
-          if git status --porcelain | grep '^UU '; then
-            git status --porcelain | grep '^UU ' | cut -c 4- | while read -r filename; do
-              echo "Resolving conflict in $filename by choosing 'theirs' version"
-              git checkout --theirs -- "$filename"
-              git add "$filename"
-            done
-            git commit -m "update category-pt ('git rebase' commit by github-actions[bot] on $(date +'%Y-%m-%d'))"
-            git rebase --continue || {
-              echo "Rebase failed during continue. Resolve conflicts manually."
-              exit 1
-            }
-          else
-            echo "No conflicts detected."
-          fi
-        }
+    - name: Merge upstream/master
+      if: ${{ env.DoMerge == 'true' }}
+      run: git merge upstream/master
 
     - name: Push changes to origin
-      if: ${{ env.DoRebase == 'true' }}    
-      run: |
-        git push origin master --force-with-lease
+      if: ${{ env.DoMerge == 'true' }}
+      run: git push origin master
 
 
